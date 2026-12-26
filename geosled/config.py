@@ -7,7 +7,7 @@ from pathlib import Path
 
 APP_ID = "geosled"
 APP_NAME = "ГеоСлед"
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 

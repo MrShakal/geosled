@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.1 — Google Lens fix
+
+- Google Lens upload switched to HTTP/2 (`httpx[http2]`) with browser headers and retries.
+- Follows the Lens redirect chain, requests the **Exact matches** tab (`udm=48`) and parses server-rendered visual matches into title/URL results.
+- Detects Google JS/anti-bot/sorry pages. Instead of throwing them away, returns status `manual` with the fresh one-time Lens result URL; the existing UI button opens it in the user's normal browser.
+- Optional `GEOSLED_GOOGLE_PROXY` allows a clean HTTP/HTTPS proxy for fully automatic parsing.
+- Added unit tests for the HTML parser and blocked-page detection.
+
 ## 2.1.0 — small-settlement parsing
 
 - Reads already saved reverse-search raw text before making new requests.

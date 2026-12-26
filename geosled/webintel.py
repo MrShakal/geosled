@@ -12,7 +12,7 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qs, parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 from lxml import html as lxml_html
@@ -490,43 +490,158 @@ def run_bing_reverse(image_path: Path, timeout: int = 60) -> dict:
 # Google Lens
 # ---------------------------------------------------------------------------
 
-def run_google_reverse(image_path: Path, timeout: int = 60) -> dict:
-    """Upload the image to Google Lens and return the result URL.
-
-    As of 2026 Google serves Lens results as a JavaScript-only page and often
-    answers automated browsers with a "unusual traffic" block. The upload
-    endpoint itself works and yields a ready result URL, so the app returns
-    that link for opening in the user's normal browser instead of pretending it
-    parsed results it could not read.
-    """
-    started = time.monotonic()
-    s = requests.Session()
-    s.headers.update({"User-Agent": BROWSER_UA, "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.6"})
-    try:
-        r = s.post(
-            "https://lens.google.com/v3/upload",
-            params={"stcs": str(int(time.time() * 1000))},
-            files={"encoded_image": (image_path.name, image_path.read_bytes(), "image/jpeg")},
-            timeout=40,
-            allow_redirects=True,
-        )
-    except requests.RequestException as exc:
-        raise ReverseError("Google Lens не ответил. Проверьте подключение к интернету.", "network") from exc
-    low = r.text[:100000].lower()
-    if r.status_code >= 400:
-        raise ReverseError(f"Google Lens вернул ошибку {r.status_code}. Попробуйте позже.", "http")
-    if "unusual traffic" in low or "подозрительный трафик" in low or "/sorry/" in r.url:
-        raise ReverseError("Google запросил проверку трафика. Откройте Google Lens в браузере вручную.", "captcha")
-    final_url = r.url
-    if "google.com/search" not in final_url or "vsrid" not in final_url:
-        raise ReverseError("Google Lens не вернул ссылку на результаты. Попробуйте позже.", "parse")
+def _google_headers() -> dict:
     return {
-        "status": "manual", "error": None, "error_code": None, "tags": [], "results": [],
-        "raw_text": "Google Lens принял изображение. Результаты открываются по ссылке в браузере.",
-        "raw_links_count": 0, "has_screenshot": False, "result_url": final_url,
-        "manual": True, "searched_at": now_iso(), "duration_ms": int((time.monotonic() - started) * 1000),
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9", "cache-control": "no-cache", "pragma": "no-cache",
+        "referer": "https://www.google.com/",
+        "sec-ch-ua": '"Google Chrome";v="125", "Chromium";v="125", "Not.A/Brand";v="24"',
+        "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Windows"',
+        "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "same-site",
+        "sec-fetch-user": "?1", "upgrade-insecure-requests": "1",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
     }
 
+
+def _google_blocked(url: str, html: str) -> bool:
+    low = (html or "").lower(); u = str(url or "").lower()
+    return ("/sorry/" in u or "unusual traffic" in low or "подозрительный трафик" in low
+            or "/httpservice/retry/enablejs" in low or "emsg=sg_rel" in low
+            or "if you're having trouble accessing google search" in low
+            or "please click here if you are not redirected" in low)
+
+
+def parse_google_lens_html(html: str, base_url: str = "https://www.google.com") -> tuple[list[dict], str]:
+    """Parse server-rendered Google Lens exact-match results (when Google gives HTML)."""
+    raw = html or ""
+    try:
+        doc = lxml_html.fromstring(raw)
+    except Exception:
+        return [], ""
+    visible = " ".join(doc.text_content().split())[:30000]
+    results, seen = [], set()
+    for a in doc.xpath('//div[@id="rso"]//a[@href]'):
+        href = (a.get("href") or "").strip()
+        if not href or href.startswith("javascript:"):
+            continue
+        href = urljoin(base_url, href)
+        host = (urlparse(href).hostname or "").lower()
+        if not href.startswith("http") or not host or "google." in host or host.endswith("gstatic.com"):
+            continue
+        if any(part in host for part in EXCLUDED_HOST_PARTS) or host in EXCLUDED_HOSTS:
+            continue
+        # Google result cards carry the title in .ZhosBf (new layout); fallback to anchor text.
+        title_nodes = a.xpath('.//*[contains(@class,"ZhosBf")]')
+        title = " ".join((title_nodes[0].text_content() if title_nodes else a.text_content()).split())
+        if len(title) < 4:
+            continue
+        canonical = href.split("#")[0]
+        if canonical in seen:
+            continue
+        seen.add(canonical)
+        results.append({"title": clean_text(title, 420), "url": href, "domain": domain_of(href),
+                        "description": ""})
+        if len(results) >= 24:
+            break
+    return results, visible
+
+
+def run_google_reverse(image_path: Path, timeout: int = 70) -> dict:
+    """Google Lens: upload → exact-match HTML → parse; blocked page → manual link.
+
+    Google actively gates Lens/Search for datacenter and repeated automated
+    traffic.  We first try HTTP/2 with realistic headers (directly or through
+    GEOSLED_GOOGLE_PROXY). If Google returns its JS/captcha interstitial, we
+    still return the fresh one-time Lens URL instead of an error: the UI can
+    open it in the user's normal browser.
+    """
+    started = time.monotonic()
+    try:
+        import httpx
+    except Exception as exc:
+        raise ReverseError("Google Lens требует пакет httpx[http2] из requirements.txt.", "missing_dependency") from exc
+    proxy = (os.environ.get("GEOSLED_GOOGLE_PROXY") or "").strip() or None
+    timeout_cfg = httpx.Timeout(min(float(timeout), 45.0), connect=12.0)
+    last_exc = None
+    with_client = None
+    try:
+        with_client = httpx.Client(headers=_google_headers(), timeout=timeout_cfg, http2=True, proxy=proxy)
+        client = with_client
+        response = None
+        for attempt in range(2):
+            try:
+                response = client.post(
+                    "https://lens.google.com/v3/upload",
+                    params={"stcs": str(int(time.time() * 1000)), "hl": "en"},
+                    files={"encoded_image": (image_path.name, image_path.read_bytes(), "image/jpeg")},
+                    follow_redirects=False,
+                )
+                break
+            except Exception as exc:
+                last_exc = exc
+                time.sleep(0.7 if attempt == 0 else 0.1)
+        if response is None:
+            raise last_exc or RuntimeError("no response")
+        if response.status_code >= 400:
+            raise ReverseError(f"Google Lens вернул ошибку {response.status_code}. Попробуйте позже.", "http")
+        location = response.headers.get("location") or ""
+        # Follow relative/redirect hops until the Google Search Lens URL appears.
+        hops = 0
+        while location and "google.com/search" not in location and hops < 4:
+            rr = client.get(urljoin("https://lens.google.com/", location), follow_redirects=False)
+            location = rr.headers.get("location") or ""
+            hops += 1
+        if not location.startswith("http"):
+            raise ReverseError("Google Lens не вернул ссылку на результаты. Попробуйте позже.", "parse")
+        if "google.com/search" not in location or "vsrid" not in location:
+            raise ReverseError("Google Lens не вернул идентификатор сессии результатов. Попробуйте позже.", "parse")
+        # Switch to Exact match tab, then request HTML. Use duplicate-free state params.
+        try:
+            u = urlparse(location); q = parse_qs(u.query, keep_blank_values=True)
+            for key in ("vsrid", "gsessionid", "lsessionid"):
+                if q.get(key):
+                    q[key] = [q[key][0]]
+            q["udm"] = ["48"]; q["hl"] = ["en"]
+            exact_url = urlunparse(u._replace(query=urlencode(q, doseq=True)))
+            time.sleep(0.35)
+            rr = client.get(exact_url, follow_redirects=True)
+            html = rr.text or ""
+            results, visible = parse_google_lens_html(html, "https://www.google.com")
+            base = {"raw_links_count": len(results), "has_screenshot": False,
+                    "result_url": exact_url, "searched_at": now_iso(),
+                    "duration_ms": int((time.monotonic() - started) * 1000), "proxy": bool(proxy)}
+            if results and not _google_blocked(str(rr.url), html):
+                return {**base, "status": "done", "error": None, "error_code": None,
+                        "tags": [], "results": results, "raw_text": visible,
+                        "manual": False, "warning": None}
+            blocked = _google_blocked(str(rr.url), html)
+            msg = ("Google вернул страницу JavaScript/проверки трафика и не отдал результаты автоматически. "
+                   "Ссылка на этот поиск готова: откройте её в обычном браузере; если появится капча — пройдите её. "
+                   "Для полностью автоматического разбора задайте GEOSLED_GOOGLE_PROXY (HTTP/HTTPS-прокси с чистым IP)."
+                   if blocked else
+                   "Google принял снимок, но серверная выдача не содержала ссылок-результатов. Откройте ссылку в браузере.")
+            return {**base, "status": "manual", "error": None, "error_code": "google_blocked" if blocked else None,
+                    "tags": [], "results": [], "raw_text": msg, "manual": True, "warning": msg}
+        except ReverseError:
+            raise
+        except Exception:
+            # Upload succeeded; even if parsing failed, preserve the usable Lens URL.
+            return {"status": "manual", "error": None, "error_code": "google_parse",
+                    "tags": [], "results": [], "raw_text": "Google принял снимок; откройте ссылку результатов в браузере.",
+                    "raw_links_count": 0, "has_screenshot": False, "result_url": location,
+                    "manual": True, "searched_at": now_iso(),
+                    "duration_ms": int((time.monotonic() - started) * 1000), "proxy": bool(proxy)}
+    except ReverseError:
+        raise
+    except Exception as exc:
+        detail = str(exc)[:220]
+        raise ReverseError(f"Google Lens не ответил ({type(exc).__name__}: {detail}). Проверьте интернет или задайте GEOSLED_GOOGLE_PROXY.", "network") from exc
+    finally:
+        try:
+            if with_client is not None:
+                with_client.close()
+        except Exception:
+            pass
 
 def run_yandex_maps_query(query: str, timeout: int = 55) -> dict:
     """Look up a venue by OCR sign text on Yandex Maps (headless Edge helper).

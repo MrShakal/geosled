@@ -420,6 +420,31 @@ class WebIntelParsingTests(unittest.TestCase):
         self.assertEqual(webintel._extract_dates("Новость от 12.12.2025"), ["12.12.2025"])
 
 
+class GoogleLensTests(unittest.TestCase):
+    def test_google_lens_html_parser_returns_cards_and_filters_google_links(self):
+        from geosled import webintel
+        html = ('<html><body><div id="rso">'
+                '<div><a href="https://example.org/place"><div class="ZhosBf">Example Place — 10 Main St</div>'
+                '<span>Some context</span></a></div>'
+                '<div><a href="https://example.org/place#copy"><span>Example Place duplicate</span></a></div>'
+                '<div><a href="https://www.google.com/search?q=x">Google result</a></div>'
+                '<div><a href="https://example.net/card"><span class="ZhosBf">Second visual match</span></a></div>'
+                '</div></body></html>')
+        results, visible = webintel.parse_google_lens_html(html)
+        self.assertEqual([r["url"] for r in results],
+                         ["https://example.org/place", "https://example.net/card"])
+        self.assertEqual(results[0]["domain"], "example.org")
+        self.assertIn("Second visual match", visible)
+
+    def test_google_lens_block_detection_and_parser_empty_guard(self):
+        from geosled import webintel
+        self.assertTrue(webintel._google_blocked("https://www.google.com/sorry/index?continue=x", ""))
+        self.assertTrue(webintel._google_blocked("https://www.google.com/search?q=x",
+                                                 "Please click here if you are not redirected within a few seconds."))
+        self.assertFalse(webintel._google_blocked("https://www.google.com/search?q=x", "<div id='rso'></div>"))
+        self.assertEqual(webintel.parse_google_lens_html("")[0], [])
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()

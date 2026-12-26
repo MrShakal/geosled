@@ -100,3 +100,14 @@ machine guesses are not.
   weights and local backups out of Git (see `.gitignore`).
 - Use the tool lawfully and ethically; do not expose personal data or addresses
   of third parties.
+
+
+## Google Lens
+
+Google Lens is best-effort. The client uploads the photo to `lens.google.com/v3/upload`,
+switches to the Exact-matches tab and parses the readable HTML when Google serves it.
+Google can require JavaScript or present a traffic-verification page; this is detected
+explicitly. In that case the app returns a manual result with the fresh one-time Lens URL,
+which can be opened in the normal browser. For automatic parsing from a flagged network,
+set `GEOSLED_GOOGLE_PROXY` to an HTTP/HTTPS proxy on a clean egress IP; optional proxies
+are not bundled. Do not bypass a CAPTCHA programmatically.
