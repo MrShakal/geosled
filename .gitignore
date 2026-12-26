@@ -1,0 +1,37 @@
+# Local/private user data and heavy runtime assets (never commit)
+data/
+models/
+tmp/
+*.part
+*.log
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+node_modules/
+
+# Test artifacts and local state
+tests/e2e-data/
+tests/shots/
+tests/verify-data/
+tests/verify-shots/
+tests/hint-data/
+tests/hint-shots/
+tests/ai-data/
+tests/ai-ui/
+tests/gtest/
+tests/ui*/
+tests/v*/
+tests/crop-test/
+tests/offline*/
+tests/_debug*.py
+prof_y_*/
+yandex.json
+yandex.png
+yandex.txt
+*.bak
+Thumbs.db
+Desktop.ini
+.DS_Store

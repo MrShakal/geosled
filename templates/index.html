@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="geosled-token" content="{{ token }}">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1f4437">
+  <title>ГеоСлед — где и когда сделан снимок</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="alternate icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script defer src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+</head>
+<body data-version="{{ version }}">
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.2 4.2L19 6.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4z"/><path d="M12 9v5M12 17v.3"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M9 11H5a1 1 0 0 1-1-1V7c0-2 1.5-3.5 3.5-4M20 11h-4a1 1 0 0 1-1-1V7c0-2 1.5-3.5 3.5-4M4 11v3c0 3 1.5 5 5 6M15 11v3c0 3 1.5 5 5 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.6a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.4 3.2 7.6 7.5 9 4.3-1.4 7.5-4.6 7.5-9V6z"/><path d="m9 12 2.2 2.2L15 10"/></symbol>
+  </svg>
+
+  <div class="page-grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" id="brandLink" aria-label="ГеоСлед — на главную">
+      <span class="brand-mark">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <rect x="1" y="1" width="46" height="46" rx="13" fill="#1f4437"/>
+          <circle cx="24" cy="22" r="11" fill="none" stroke="#f4efe3" stroke-width="2"/>
+          <circle cx="24" cy="22" r="5.5" fill="none" stroke="#f4efe3" stroke-width="1.2" opacity=".55"/>
+          <path d="M24 6v8M24 30v8M8 22h8M32 22h8" stroke="#f4efe3" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="24" cy="22" r="3.3" fill="#ee6c3b"/>
+          <path d="M24 31v11" stroke="#ee6c3b" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-words">
+        <span class="brand-name">ГеоСлед</span>
+        <span class="brand-tag">фотолаборатория</span>
+      </span>
+    </a>
+    <nav class="top-actions" aria-label="Общие действия">
+      <span class="local-chip"><svg class="icon"><use href="#i-lock"></use></svg>Локально · бесплатно</span>
+      <button class="btn btn-ghost history-btn" id="historyBtn" type="button">
+        <svg class="icon"><use href="#i-history"></use></svg><span>История</span><span class="count" id="historyCount">0</span>
+      </button>
+      <button class="btn icon-btn" id="menuBtn" type="button" aria-label="Ещё" aria-haspopup="menu" aria-expanded="false">
+        <svg class="icon"><use href="#i-menu"></use></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============================================================ HOME -->
+    <section id="homeView" class="view home-view" aria-labelledby="heroTitle">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span>локальная фоторазведка<span class="edition">v{{ version }}</span></div>
+          <h1 id="heroTitle">Узнайте,<br><span class="mark-word">где</span> и <span class="mark-word">когда</span><br>сделан снимок.</h1>
+        <p class="hero-lead">ГеоСлед распознаёт надписи, ищет фото в Яндексе, Google и Bing, определяет страну, регион, город и адрес и помогает проверить версию по карте, тени, погоде и объектам OpenStreetMap рядом. Если вы знаете город или адрес — подскажите приложению, а неверную версию отклоните.</p>
+          <ul class="trust-list">
+            <li><svg class="icon"><use href="#i-check"></use></svg>Без аккаунта и подписки</li>
+            <li><svg class="icon"><use href="#i-check"></use></svg>Без API-ключей и платных лимитов</li>
+            <li><svg class="icon"><use href="#i-check"></use></svg>Работает прямо с вашего компьютера</li>
+          </ul>
+          <div class="hero-aside">
+            <span class="hero-aside-line"></span>
+            <p>Не просто «похоже на…».<br>Факт, подсказка и гипотеза — <em>разными ярлыками.</em></p>
+          </div>
+        </div>
+
+        <div class="drop-card" id="dropzone">
+          <div class="drop-topline"><span>ДОБАВИТЬ СНИМОК</span><span class="file-types">JPG · PNG · HEIC · WEBP</span></div>
+          <div class="drop-visual" aria-hidden="true">
+            <svg viewBox="0 0 240 190" class="radar">
+              <defs>
+                <radialGradient id="radarGlow" cx="50%" cy="48%" r="50%">
+                  <stop offset="0%" stop-color="#ee6c3b" stop-opacity=".2"/>
+                  <stop offset="100%" stop-color="#ee6c3b" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <circle cx="120" cy="92" r="82" fill="url(#radarGlow)"/>
+              <circle cx="120" cy="92" r="86" class="radar-ring"/>
+              <circle cx="120" cy="92" r="64" class="radar-ring"/>
+              <circle cx="120" cy="92" r="41" class="radar-ring"/>
+              <path d="M120 4v20M120 160v23M29 92h22M189 92h23" class="radar-tick"/>
+              <path d="M120 92 166 34" class="radar-beam"/>
+              <circle cx="120" cy="92" r="29" class="radar-pin-halo"/>
+              <path d="M120 117c-3 0-20-19-20-32a20 20 0 1 1 40 0c0 13-17 32-20 32z" fill="#1f4437"/>
+              <circle cx="120" cy="85" r="7.5" fill="#f5eedf"/>
+              <circle cx="120" cy="85" r="3" fill="#ee6c3b"/>
+              <circle cx="178" cy="42" r="4" fill="#ee6c3b"/>
+              <path d="M44 49l5 5M49 49l-5 5M193 139l4 4M197 139l-4 4" class="radar-cross"/>
+            </svg>
+          </div>
+          <h2>Перетащите фото сюда</h2>
+          <p class="drop-sub">или нажмите, чтобы выбрать · <kbd>Ctrl</kbd> + <kbd>V</kbd> тоже работает</p>
+          <button class="btn btn-primary drop-pick" id="pickFileBtn" type="button">Выбрать файл<svg class="icon"><use href="#i-arrow-right"></use></svg></button>
+          <div class="drop-divider"></div>
+          <div class="drop-controls">
+            <label class="switch-row" for="reverseToggle">
+              <span class="switch">
+                <input type="checkbox" id="reverseToggle" checked>
+                <span class="switch-ui" aria-hidden="true"></span>
+              </span>
+              <span class="switch-copy">
+                <strong>Искать в Яндексе, Google и Bing</strong>
+                <small>При включённом поиске копия фото уходит в эти сервисы. Приложение локальное: ваши файлы, история и отчёты нигде не публикуются.</small>
+              </span>
+            </label>
+            <label class="lang-select" for="langSelect">
+              <span>Язык текста</span>
+              <select id="langSelect">
+                {% for lang in langs %}<option value="{{ lang.code }}"{% if lang.code == 'rus+eng' %} selected{% endif %}>{{ lang.label }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+        <div class="drop-privacy"><svg class="icon"><use href="#i-shield"></use></svg><span>Для приватного снимка поиск можно выключить — OCR, карта, тень, погода и проверка OSM останутся доступны.</span></div>
+        </div>
+      </div>
+
+      <section class="home-recent hidden" id="homeRecent" aria-labelledby="recentTitle">
+        <div class="section-line">
+          <div><span class="kicker">АРХИВ</span><h2 id="recentTitle">Последние проверки</h2></div>
+          <button class="text-link" id="homeHistoryBtn" type="button">Вся история <svg class="icon"><use href="#i-arrow-right"></use></svg></button>
+        </div>
+        <div class="recent-grid" id="homeRecentList"></div>
+      </section>
+
+      <section class="how-section" aria-labelledby="howTitle">
+        <div class="section-line how-head">
+          <div><span class="kicker">КАК ЭТО РАБОТАЕТ</span><h2 id="howTitle">Один снимок. Три слоя доказательств.</h2></div>
+          <p>ГеоСлед не угадывает одну точку. Он собирает всё, что можно проверить, и показывает, откуда каждый вывод.</p>
+        </div>
+        <div class="how-grid">
+          <article class="how-card how-card-green">
+            <div class="how-top"><span class="how-num">01</span><svg class="icon how-large-icon"><use href="#i-file"></use></svg></div>
+            <h3>Что записано в файле</h3>
+            <p>EXIF, GPS-координаты, дата съёмки, камера, XMP и часы съёмки. Если метаданные вырезаны мессенджером, вы увидите это сразу.</p>
+            <div class="how-tags"><span>EXIF</span><span>GPS</span><span>XMP</span></div>
+          </article>
+          <article class="how-card how-card-cream">
+            <div class="how-top"><span class="how-num">02</span><svg class="icon how-large-icon"><use href="#i-camera"></use></svg></div>
+            <h3>Что видно на самом фото</h3>
+            <p>RapidOCR и Tesseract распознают вывески, адреса и номера. Яндекс, Google и Bing ищут совпадения в открытых источниках, а приложение собирает из них адрес-кандидат.</p>
+            <div class="how-tags"><span>RapidOCR</span><span>Google · Bing · Яндекс</span><span>адрес</span></div>
+          </article>
+          <article class="how-card how-card-orange">
+            <div class="how-top"><span class="how-num">03</span><svg class="icon how-large-icon"><use href="#i-compass"></use></svg></div>
+            <h3>Что подтверждает версию</h3>
+            <p>Ищите адрес на OpenStreetMap и сверяйте направление тени с положением солнца. Координаты считаются надёжными, когда совпали два независимых признака.</p>
+            <div class="how-tags"><span>OSM</span><span>солнце</span><span>2 признака</span></div>
+          </article>
+        </div>
+      </section>
+    </section>
+
+    <!-- ======================================================== ANALYSIS -->
+    <section id="analysisView" class="view analysis-view hidden" aria-label="Результаты проверки">
+      <div class="analysis-top">
+        <button class="btn btn-ghost back-btn" id="backHomeBtn" type="button"><svg class="icon"><use href="#i-arrow-left"></use></svg><span>Новая проверка</span></button>
+        <div class="analysis-file">
+          <span class="kicker">КАРТОЧКА ПРОВЕРКИ</span>
+          <h2 id="jobTitle">Анализ фото</h2>
+          <p id="jobSubtitle"></p>
+        </div>
+        <div class="analysis-actions">
+          <a class="btn btn-ghost" id="downloadReportBtn" href="#" download><svg class="icon"><use href="#i-file"></use></svg><span>Отчёт JSON</span></a>
+          <button class="btn btn-ghost danger" id="deleteJobBtn" type="button"><svg class="icon"><use href="#i-trash"></use></svg><span>Удалить</span></button>
+        </div>
+      </div>
+
+      <div id="progressPanel" class="progress-panel hidden" aria-live="polite">
+        <div class="progress-heading">
+          <div><span class="spinner" aria-hidden="true"></span><strong id="progressTitle">Идёт анализ…</strong></div>
+          <span id="progressPercent">0%</span>
+        </div>
+        <div class="progress-track"><span id="progressBar"></span></div>
+        <ol id="progressStages" class="progress-stages"></ol>
+        <p id="progressNote" class="progress-note"></p>
+      </div>
+
+      <div id="fatalPanel" class="fatal-panel hidden"></div>
+
+      <div class="workspace" id="workspace">
+        <aside class="photo-pane">
+          <div class="sticky-photo">
+            <div class="photo-frame" id="photoFrame">
+              <div class="photo-stage" id="photoStage">
+                <img id="photoPreview" alt="Загруженное фото" draggable="false">
+                <canvas id="objectOverlay" class="object-overlay hidden" aria-label="Распознанные объекты"></canvas>
+                <div id="cropOverlay" class="crop-overlay hidden" aria-hidden="true"><div id="cropSelection" class="crop-selection"></div></div>
+              </div>
+              <div id="photoEmpty" class="photo-empty"><span>Загружаем превью…</span></div>
+            </div>
+            <div class="photo-caption">
+              <div class="photo-name-row"><strong id="photoName">—</strong><span class="badge" id="photoFormatChip"></span></div>
+              <p id="photoDetails"></p>
+              <div class="photo-hash" title="SHA-256 исходного файла"><span>SHA-256</span><code id="photoHash"></code></div>
+            </div>
+            <div class="photo-actions">
+              <a class="btn btn-light" id="openOriginalBtn" href="#" target="_blank" rel="noopener"><svg class="icon"><use href="#i-image"></use></svg><span>Оригинал</span></a>
+              <button class="btn btn-light" id="cropOcrBtn" type="button"><svg class="icon"><use href="#i-search"></use></svg><span>Выделить текст</span></button>
+            </div>
+            <div class="photo-viewer-toolbar" id="photoViewerToolbar">
+              <button class="btn btn-small btn-light" type="button" id="photoZoomOut" data-action="photo-zoom-out" title="Уменьшить">−</button>
+              <span class="tiny-note" id="photoZoomLabel">100%</span>
+              <button class="btn btn-small btn-light" type="button" id="photoZoomIn" data-action="photo-zoom-in" title="Увеличить">+</button>
+              <button class="btn btn-small btn-light" type="button" id="photoZoomFit" data-action="photo-zoom-fit">Сброс</button>
+              <button class="btn btn-small btn-light" type="button" id="photoUpscaleBtn" data-action="photo-upscale">Улучшить (×2)</button>
+              <label class="tiny-note photo-overlay-toggle"><input type="checkbox" id="objectOverlayToggle"> показать объекты</label>
+            </div>
+            <div id="objectSummary" class="object-summary tiny-note hidden"></div>
+            <div id="cropToolbar" class="crop-toolbar hidden">
+              <span id="cropHint">Протяните рамку по тексту на фото</span>
+              <div class="crop-buttons"><button class="btn btn-small btn-primary" id="cropRunBtn" type="button" disabled>Распознать</button><button class="btn btn-small" id="cropCancelBtn" type="button">Отмена</button></div>
+            </div>
+            <p class="crop-tip hidden" id="cropTip">Совет: выделяйте одну вывеску или строку с небольшим запасом по краям.</p>
+            <div class="photo-privacy"><svg class="icon"><use href="#i-lock"></use></svg><span>Исходник хранится в папке приложения. <button class="link-btn" id="privacyLink" type="button">Что уходит в сеть?</button></span></div>
+          </div>
+        </aside>
+
+        <section class="report-pane" aria-label="Отчёт">
+          <div class="tabs-wrap">
+            <nav class="tabs" role="tablist" aria-label="Разделы отчёта">
+              <button class="tab active" id="tabBtnSummary" data-tab="summary" role="tab" aria-selected="true" type="button">Место</button>
+              <button class="tab" id="tabBtnText" data-tab="text" role="tab" aria-selected="false" type="button">Текст<span class="tab-count" id="ocrCountBadge">0</span></button>
+              <button class="tab" id="tabBtnInternet" data-tab="internet" role="tab" aria-selected="false" type="button">Поиск<span class="tab-dot" id="webCountBadge"></span></button>
+              <button class="tab" id="tabBtnSun" data-tab="sun" role="tab" aria-selected="false" type="button">Солнце</button>
+              <button class="tab" id="tabBtnVerify" data-tab="verify" role="tab" aria-selected="false" type="button">Проверка</button>
+              <button class="tab" id="tabBtnAi" data-tab="ai" role="tab" aria-selected="false" type="button">ИИ</button>
+              <button class="tab" id="tabBtnData" data-tab="data" role="tab" aria-selected="false" type="button">Метаданные</button>
+            </nav>
+          </div>
+
+          <div id="tab-summary" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnSummary">
+            <div id="summaryTop"></div>
+            <section class="card map-card" id="mapCard">
+              <div class="card-head">
+                <div><span class="kicker">КАРТА</span><h3>Проверить точку на местности</h3></div>
+                <div class="map-head-tools">
+                  <div class="map-layers" role="group" aria-label="Слой карты">
+                    <button class="map-layer active" type="button" data-action="map-layer" data-layer="map">Схема</button>
+                    <button class="map-layer" type="button" data-action="map-layer" data-layer="satellite">Спутник</button>
+                  </div>
+                  <span class="badge badge-map"><svg class="icon"><use href="#i-map"></use></svg>Esri</span>
+                </div>
+              </div>
+              <form id="mapSearchForm" class="search-row" autocomplete="off">
+                <div class="search-field">
+                  <svg class="icon"><use href="#i-search"></use></svg>
+                  <input id="mapSearchInput" type="search" placeholder="Адрес, место или координаты…" aria-label="Поиск по карте" maxlength="220">
+                  <button type="submit" class="btn btn-small btn-primary">Найти</button>
+                </div>
+              </form>
+              <div id="mapSearchResults" class="geo-results"></div>
+              <div id="map" class="map" aria-label="Карта с найденными координатами"></div>
+              <div class="map-foot"><span id="mapLegend">Карта появится, когда будут координаты.</span><span class="map-attribution" id="mapAttribution">© Esri — схема и спутник</span></div>
+              <div id="mapCandidateActions" class="map-candidate-actions"></div>
+              <p class="map-note"><svg class="icon"><use href="#i-info"></use></svg>Точка из EXIF — факт из файла. Результаты поиска и координаты по OCR — проверочные гипотезы, их нужно сверять с деталями кадра.</p>
+            </section>
+            <div id="summaryBottom"></div>
+          </div>
+
+          <div id="tab-text" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnText">
+            <div class="panel-head">
+              <div><span class="kicker">ЛОКАЛЬНЫЙ OCR</span><h2>Текст на снимке</h2><p>Вывески, адреса, номера, даты. Всё распознаётся Tesseract на этом компьютере.</p></div>
+              <button class="btn btn-light" id="cropOcrBtn2" type="button"><svg class="icon"><use href="#i-search"></use></svg><span>Выделить область</span></button>
+            </div>
+            <div id="ocrContent"></div>
+          </div>
+
+          <div id="tab-internet" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnInternet">
+            <div id="internetContent"></div>
+          </div>
+
+          <div id="tab-sun" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnSun">
+            <div class="panel-head">
+              <div><span class="kicker">ГЕОМЕТРИЯ СВЕТА</span><h2>Солнце и тени</h2><p>Проверьте, возможен ли такой свет в точке и в указанное время. Это не доказательство, а способ отсеять неверные версии.</p></div>
+            </div>
+            <form id="sunForm" class="sun-form" autocomplete="off">
+              <div class="field"><label for="sunDate">Дата</label><input id="sunDate" type="date" required></div>
+              <div class="field"><label for="sunTime">Время (местное)</label><input id="sunTime" type="time" step="60"></div>
+              <div class="field"><label for="sunLat">Широта</label><input id="sunLat" type="number" step="any" min="-90" max="90" placeholder="55.7558"></div>
+              <div class="field"><label for="sunLon">Долгота</label><input id="sunLon" type="number" step="any" min="-180" max="180" placeholder="37.6173"></div>
+              <button class="btn btn-primary sun-submit" type="submit"><svg class="icon"><use href="#i-sun"></use></svg>Рассчитать</button>
+            </form>
+            <p id="sunHint" class="form-hint"></p>
+            <div id="sunResults"></div>
+          </div>
+
+          <div id="tab-verify" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnVerify">
+            <div class="panel-head">
+              <div><span class="kicker">GEOINT-ПРОВЕРКА</span><h2>Доказательная проверка</h2><p>Не доверяйте одному совпадению. Сверьте кандидата по тени и времени, погодному архиву, объектам OpenStreetMap рядом и фасадам на панорамах. Каждый результат показывает, что именно проверено.</p></div>
+            </div>
+            <div id="verifyContent"></div>
+          </div>
+
+          <div id="tab-ai" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnAi">
+            <div id="aiContent"></div>
+          </div>
+
+          <div id="tab-data" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnData">
+            <div id="dataContent"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div><span class="footer-mark">ГеоСлед</span><span>·</span><span>локальная фотолаборатория</span></div>
+    <div><span>Без подписки и рекламы</span><span>·</span><button class="link-btn" id="footerAboutBtn" type="button">Как это работает</button></div>
+  </footer>
+
+  <!-- ============================================================ HISTORY DRAWER -->
+  <div id="drawerBackdrop" class="backdrop hidden"></div>
+  <aside id="historyDrawer" class="drawer" aria-hidden="true" aria-label="История проверок">
+    <header class="drawer-head">
+      <div><span class="kicker">АРХИВ</span><h2>История проверок</h2></div>
+      <button class="btn icon-btn" id="drawerCloseBtn" type="button" aria-label="Закрыть историю"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </header>
+    <p class="drawer-sub">Всё хранится только в папке приложения на этом компьютере.</p>
+    <div id="historyList" class="history-list"></div>
+    <footer class="drawer-foot"><button class="btn btn-ghost danger" id="clearHistoryBtn" type="button">Очистить завершённые</button></footer>
+  </aside>
+
+  <!-- ============================================================ MENU / ABOUT -->
+  <div id="menuPopover" class="menu-popover hidden" role="menu">
+    <button type="button" class="menu-item" id="menuHistoryBtn" role="menuitem"><svg class="icon"><use href="#i-history"></use></svg>История проверок</button>
+    <button type="button" class="menu-item" id="menuAboutBtn" role="menuitem"><svg class="icon"><use href="#i-info"></use></svg>О приложении и приватности</button>
+    <div class="menu-sep"></div>
+    <button type="button" class="menu-item menu-danger" id="menuShutdownBtn" role="menuitem"><svg class="icon"><use href="#i-power"></use></svg>Завершить работу</button>
+  </div>
+
+  <div id="modalBackdrop" class="backdrop hidden"></div>
+  <section id="aboutModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <header class="modal-head">
+      <div><span class="kicker">ГЕОСЛЕД {{ version }}</span><h2 id="aboutTitle">Как это работает</h2></div>
+      <button class="btn icon-btn" id="aboutCloseBtn" type="button" aria-label="Закрыть"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="about-body">
+      <div class="about-intro">
+        <h3>Локальная фоторазведка без подписки</h3>
+        <p>Приложение помогает ответить на вопросы «где?» и «когда?» по одному снимку. Оно не даёт магический вердикт: метаданные могут быть вырезаны или отредактированы, OCR ошибается, а обратный поиск иногда находит только похожие кадры. Поэтому каждый вывод в отчёте помечен источником.</p>
+      </div>
+      <div class="about-grid">
+        <article><span class="about-icon"><svg class="icon"><use href="#i-file"></use></svg></span><h4>Что остаётся на компьютере</h4><p>Исходник, превью, метаданные, RapidOCR/Tesseract OCR, поиск по OpenStreetMap и расчёт солнца. История и отчёты лежат в папке данных приложения и никуда не отправляются.</p></article>
+        <article><span class="about-icon"><svg class="icon"><use href="#i-globe"></use></svg></span><h4>Что уходит в интернет</h4><p>Адресные запросы — в OpenStreetMap Nominatim; тайлы карт — Esri; при проверке — координата в Overpass API (OpenStreetMap), погоду и высоту — в Open-Meteo, текст названия из OCR — в Яндекс.Карты. Если включён поиск, копия изображения уходит в Яндекс, Google Lens и Bing. Панорамы и архивные карты открываются в вашем браузере только по нажатию. Само приложение и история в сеть не выкладываются.</p></article>
+        <article><span class="about-icon"><svg class="icon"><use href="#i-check"></use></svg></span><h4>Как читать отчёт</h4><p><strong>EXIF GPS</strong> — координаты из файла, но их могли изменить. <strong>OCR и поиск</strong> — подсказки, а не готовый адрес. <strong>Ваш ответ</strong> — то, что указали вы; его можно отклонить кнопкой «Ответ неверный». Надёжный вывод опирается на два независимых признака: тень, погоду, объекты OSM рядом и детали на панораме.</p></article>
+        <article><span class="about-icon"><svg class="icon"><use href="#i-sun"></use></svg></span><h4>Ограничения</h4><p>Соцсети часто удаляют EXIF. Мелкий текст на сжатом фото может не распознаться. Автоматический поиск Яндекса может упереться в капчу или изменить интерфейс. Приложение не ищет людей и не занимается доксингом — только открытые источники.</p></article>
+      </div>
+      <div class="about-tech">
+        <span>Технологии:</span>
+        <span>Pillow</span><span>RapidOCR</span><span>Tesseract</span><span>Yandex · Google Lens · Bing</span><span>OpenStreetMap Nominatim · Overpass</span><span>Open-Meteo</span><span>pyproj</span><span>Esri</span><span>Leaflet</span><span>Astral</span><span>timezonefinder</span>
+      </div>
+      <p class="about-legal">ГеоСлед — бесплатный локальный инструмент. Яндекс.Картинки, OpenStreetMap и сайты из выдачи принадлежат их владельцам и работают по своим правилам. Используйте приложение для проверки фактов, поиска места своих снимков и открытых исследований.</p>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-light" id="aboutCloseBtn2" type="button">Понятно</button>
+      <button class="btn btn-ghost menu-danger" id="aboutShutdownBtn" type="button"><svg class="icon"><use href="#i-power"></use></svg>Завершить работу</button>
+    </footer>
+  </section>
+
+  <input id="fileInput" type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/tiff,image/bmp,image/gif,.jpg,.jpeg,.png,.webp,.heic,.heif,.tif,.tiff,.bmp,.gif">
+
+  <div id="uploadingOverlay" class="uploading-overlay hidden" role="status">
+    <div class="uploading-card"><span class="spinner spinner-big"></span><strong>Принимаем фото…</strong><span id="uploadingName"></span></div>
+  </div>
+
+  <div id="shutdownOverlay" class="shutdown-overlay hidden">
+    <div class="shutdown-card">
+      <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="13" fill="#1f4437"/><circle cx="24" cy="22" r="11" fill="none" stroke="#f4efe3" stroke-width="2"/><circle cx="24" cy="22" r="3.3" fill="#ee6c3b"/><path d="M24 31v11" stroke="#ee6c3b" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+      <h2>ГеоСлед завершил работу</h2>
+      <p>Локальный сервер остановлен. Окно можно закрыть. История и настройки сохранены на диске.</p>
+      <button class="btn btn-primary" id="shutdownCloseBtn" type="button">Закрыть окно</button>
+    </div>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>
